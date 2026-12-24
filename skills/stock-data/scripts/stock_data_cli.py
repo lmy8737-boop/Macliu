@@ -49,6 +49,14 @@ class NormalizedTicker:
     eastmoney: str | None = None
 
 
+_INTL_SUFFIX_MARKETS = {
+    "TW": "tw", "TWO": "tw", "T": "jp", "KS": "kr", "KQ": "kr",
+    "L": "uk", "DE": "de", "PA": "fr", "AS": "nl", "SW": "ch",
+    "TO": "ca", "AX": "au", "SI": "sg",
+}
+INTL_MARKETS = frozenset(_INTL_SUFFIX_MARKETS.values())
+
+
 def normalize_ticker(raw: str) -> NormalizedTicker:
     """Normalize A/H/US tickers.
 
@@ -60,6 +68,13 @@ def normalize_ticker(raw: str) -> NormalizedTicker:
 
     if upper.startswith("^"):
         return NormalizedTicker(raw=value, market="index", code=upper, yahoo=upper)
+
+    # 2026-11-21 新增：台/日/韩等走 Yahoo 后缀（之前 2330.TW 直接 ValueError）。
+    # 只认显式后缀；纯数字仍按下面的港股/A股规则，避免把 2330 误判成台股。
+    intl_match = re.match(r"^([0-9A-Z]{1,8})\.(" + "|".join(_INTL_SUFFIX_MARKETS) + r")$", upper)
+    if intl_match:
+        return NormalizedTicker(raw=value, market=_INTL_SUFFIX_MARKETS[intl_match.group(2)],
+                                code=intl_match.group(1), yahoo=upper)
 
     hk_match = re.match(r"^(?:HK)?0*(\d{1,5})(?:\.HK)?$", upper)
     if upper.startswith("HK") or upper.endswith(".HK") or (hk_match and len(re.sub(r"\D", "", upper)) < 6):
@@ -166,6 +181,11 @@ _YAHOO_EXCHANGE_CALENDARS = {
     ("us", "NMS"): "XNAS",
     ("us", "NGM"): "XNAS",
     ("us", "NCM"): "XNAS",
+    ("tw", "TAI"): "XTAI",
+    ("tw", "TWO"): "XTAI",
+    ("jp", "JPX"): "XTKS",
+    ("kr", "KSC"): "XKRX",
+    ("kr", "KOE"): "XKRX",
 }
 
 
@@ -2074,7 +2094,7 @@ def build_quote_report(symbols: list[NormalizedTicker]) -> tuple[dict[str, Any],
     primary_reasons: dict[str, str] = {}
     primary_errors: dict[str, str] = {}
     tencent_symbols = [s for s in symbols if s.market in {"cn", "hk"}]
-    yahoo_primary_symbols = [s for s in symbols if s.market in {"us", "index"}]
+    yahoo_primary_symbols = [s for s in symbols if s.market in {"us", "index"} | INTL_MARKETS]
 
     if tencent_symbols:
         try:
@@ -2378,7 +2398,11 @@ def cmd_announcements(args: argparse.Namespace) -> int:
 
 def cmd_holders(args: argparse.Namespace) -> int:
     """机构持仓(仅美股/港股). 用法: holders AAPL / holders 0700.HK."""
-    print_json(institutional_holders(args.symbol))
+    # 2026-11-21 修复：原先把原始输入直接拼进 Yahoo URL，`00700` 会 404。
+    meta = normalize_ticker(args.symbol)
+    if meta.market == "cn":
+        raise SystemExit("holders 不覆盖 A股（Yahoo 无机构持仓）；A股可用 corpaction --type holders（股东户数，不是机构持仓明细）或研报源")
+    print_json(institutional_holders(meta.yahoo))
     return 0
 
 

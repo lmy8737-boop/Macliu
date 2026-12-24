@@ -215,7 +215,7 @@ REJECT REASON 必须满足：
 
 ---
 
-## 七、与 review_router.py 联动
+## 七、与 review_router.py 联动（已移入 `_legacy/`，bot 形态专用，现行流程不使用）
 
 ### 新增状态码扩展
 

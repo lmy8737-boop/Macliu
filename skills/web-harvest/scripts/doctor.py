@@ -15,7 +15,11 @@ import sys
 
 
 HOME = Path.home()
-SKILLS = HOME / ".agents" / "skills"
+# 2026-11-21：原先写死 ~/.agents/skills，本仓库布局下会把所有组件误报 missing。
+# 优先用环境变量，其次用本脚本所在的 skills/ 目录，最后才回退旧路径。
+_LOCAL_SKILLS = Path(__file__).resolve().parents[2]
+SKILLS = Path(os.environ["WEB_HARVEST_SKILLS_DIR"]) if os.environ.get("WEB_HARVEST_SKILLS_DIR") else (
+    _LOCAL_SKILLS if (_LOCAL_SKILLS / "web-harvest").is_dir() else HOME / ".agents" / "skills")
 
 
 def command_version(name: str, args: list[str] | None = None) -> dict[str, object]:

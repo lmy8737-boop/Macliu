@@ -1,16 +1,20 @@
 ---
 name: web-harvest
 description: 全局联网搜索与网络采集的唯一总路由。凡是搜索互联网、查最新信息、事实核验、找原文、读取URL、平台内容检索、浏览器登录态、网页交互、批量抓取、反爬处理、RSS/视频/社交/GitHub搜索或外部文章采集，都先使用本 skill 决定具体通道。它统一编排 AnySearch、Agent Reach/Exa、内置web、web-access、Scrapling、stock-data及外部文章采集 skill；其他总规则只应指向本 skill，不应复制分流规则。
-version: 3.3.1
-updated: 2026-09-08
+version: 3.4.0
+updated: 2026-11-21
 ---
 
 # Web Harvest
 
 v3.3.1: 健康检查兼容 AnySearch REST CLI 的空成功结果；`No relevant results found.` 记为 `empty`，不代表服务故障。协议回归统一放在 `tests/test_response_contract.py`，不依赖已废弃的 MCP 客户端内部函数；搜索分流优先级不变。
 
-> [!note] 关于本文提到的外部技能
-> 本文档里提到的 `AnySearch`、`Agent Reach`、`web-access`、`Scrapling`、`pdf`、`wechat-article-to-markdown`、`Firecrawl` 都是**独立的搜索/采集子技能或第三方服务，本包不包含它们的实现**——本包只含 `web-harvest` 这一层"路由决策逻辑"本身。你可以：①自己实现/接入等价能力（比如换成你自己顺手的搜索 API、浏览器自动化工具），②只保留内置联网工具作为兜底，暂时跳过路由表里指向这些外部技能的分支。核心方法论（先判断任务形态、按"便宜可靠优先、失败再升级"分配通道、证据必须闭环到原文）不依赖这些具体工具名。
+> [!note] 本机通道状态（2026-11-21 实测，`python3 skills/web-harvest/scripts/doctor.py --live` 可复查）
+> - ✅ AnySearch：CLI 可用（`skills/anysearch/runtime.conf` 已配置）；当前会话**没有** AnySearch MCP，直接走 CLI。
+> - ✅ web-access：已安装，需 Node（`~/work/tools/node/bin`）且要用户在浏览器开启远程调试，首次使用先跑其前置检查。
+> - ✅ stock-data、内置联网工具（WebSearch / web-fetch）、BRM（`brm-mcp`，研报线索，不属于本路由）。
+> - ❌ Agent Reach CLI、Scrapling、`wechat-article-to-markdown`、`gh`、`yt-dlp` 未安装；Firecrawl 无 Key。路由命中这些通道时，按降级链改走 AnySearch / 内置联网，并在交付里写明缺口。
+> - 本 skill 是唯一自动触发的联网 skill；anysearch / web-access / agent-reach 不再单独自动触发，由本路由按路径加载。
 
 ## 唯一入口契约
 
@@ -22,7 +26,7 @@ v3.3.1: 健康检查兼容 AnySearch REST CLI 的空成功结果；`No relevant 
 
 这是网络采集总路由 skill。目标是先判断任务类型，再选择最合适的通道：
 
-- `AnySearch MCP`: 首选搜索/提取通道。若当前 Codex 线程暴露 `mcp__anysearch__*` 工具，优先用 MCP 的 `search`、`batch_search`、`extract`、`get_sub_domains`。
+- `AnySearch MCP`: 首选搜索/提取通道。若当前会话暴露 `mcp__anysearch__*` 工具，优先用 MCP 的 `search`、`batch_search`、`extract`、`get_sub_domains`。
 - `AnySearch`: 实时搜索发现、垂直领域搜索、批量并行搜索、URL 正文提取。
 - `web-access`: 真实浏览器/CDP/登录态/内网页面/需要交互的平台。
 - `Scrapling`: 工程化爬虫/批量采集/动态页面/反机器人/代理轮换/可恢复 Spider。
@@ -40,7 +44,7 @@ v3.3.1: 健康检查兼容 AnySearch REST CLI 的空成功结果；`No relevant 
 按“便宜可靠优先，失败再升级”执行。除非用户指定工具，否则默认这样分配：
 
 1. `web-harvest` 负责路由，不和具体工具抢活；它先判断任务属于搜索、读取、浏览器、批量爬虫还是金融结构化数据。
-2. 搜索发现、实时信息、事实核查、批量搜索、URL 正文提取，首选 `AnySearch MCP`。如果当前线程没有暴露 MCP 工具、MCP 报错或限流，再降级到 `<your-skills-root>/anysearch` 的 CLI。
+2. 搜索发现、实时信息、事实核查、批量搜索、URL 正文提取，首选 `AnySearch MCP`。如果当前会话没有暴露 MCP 工具、MCP 报错或限流，再降级到 `skills/anysearch` 的 CLI。
 3. 已知 URL 且只是读普通公开正文，优先用内置网页读取、AnySearch `extract` 或 Jina；不启动浏览器和爬虫。
 4. YouTube、B站、RSS、V2EX、GitHub等平台内容，加载 `agent-reach` skill，先跑 `agent-reach doctor --json`，按 `active_backend` 调用平台工具。
 5. 英文技术、代码上下文或语义相似搜索，AnySearch召回不足时补充 Agent Reach 的 Exa；Exa不是通用搜索的默认替代品。
@@ -98,13 +102,13 @@ AnySearch 当前允许匿名免费访问。失败时必须按状态区分，不�
 2. **判断任务形态**：区分 `search`（找入口）、`fetch`（读已知URL）、`interact`（登录/点击）、`crawl`（批量生产）、`structured`（金融/专业结构化数据）、`archive`（仅保存原文）。
 3. **检查缓存**：非敏感、非登录态任务先用 `scripts/cache.py lookup-query` 或 `lookup-url` 检查已有结果；T0或用户明确要求最新时按时效纪律刷新。
 4. **拆查询与来源**：复杂问题拆成官方、一手事实、行业背景、反方/否定词和本地语言查询；多个独立查询优先批量并行。
-5. **先做搜索发现**：入口未知时用 AnySearch MCP 找候选来源；当前线程没有 MCP或失败时用CLI；英文技术/代码召回不足时补Exa。
+5. **先做搜索发现**：入口未知时用 AnySearch MCP 找候选来源；当前会话没有 MCP或失败时用CLI；英文技术/代码召回不足时补Exa。
 6. **轻量探测**：访问1-2个样本页，判断静态/动态/登录/反爬/分页模式，不在错误通道上机械重试。
 7. **选择通道**：
    - 金融结构化数据优先加载 `stock-data`；需要找网页来源、公告、新闻、登录页或批量页面时再回到本 skill。
    - 搜索、批量发现、URL 正文提取优先用 AnySearch MCP；MCP 不可用再读 `references/anysearch.md` 并走 CLI。
    - 投研搜索、传闻核验、小作文源头追踪、产业链受益映射、订单/客户线索核验时，读 `references/investment-search.md` 并按证据矩阵输出。
-   - YouTube/B站/RSS/V2EX/GitHub/社交平台内容，先读 `<your-skills-root>/agent-reach/SKILL.md`，再按其分类读取对应 reference；不得凭印象拼平台命令。
+   - YouTube/B站/RSS/V2EX/GitHub/社交平台内容，先读 `skills/agent-reach/SKILL.md`，再按其分类读取对应 reference；不得凭印象拼平台命令。
    - 真实登录态或交互优先读 `web-access` skill 并执行它的前置检查。
    - 批量或工程化任务优先读 `references/scrapling-patterns.md`。
    - 不确定时读 `references/router.md`。
@@ -145,96 +149,9 @@ python3 scripts/cache.py stats
 - 缓存默认位于 `~/.cache/web-harvest/harvest.sqlite3`，默认不保存正文；登录态内容默认不写入。
 - 行为测试提示词位于 `evals/evals.json`，用于后续新旧版本对照；确定性回归用例位于 `evals/routing_cases.json`。
 
-## 使用 AnySearch
+## 各通道用法
 
-当任务需要实时搜索、找入口、批量搜索、垂直领域搜索或 URL 正文提取时，优先使用已注册的 `AnySearch MCP`：
-
-- `search`: 普通搜索、实时信息、源头发现。
-- `batch_search`: 多个独立查询并行搜索。
-- `get_sub_domains`: finance、academic、health、security、social_media 等垂直领域搜索前置发现。
-- `extract`: 已知 URL 的正文 Markdown 提取。
-
-如果当前线程没有暴露 `mcp__anysearch__*` 工具、MCP 报错、网络失败或限流，再加载 `<your-skills-root>/anysearch/SKILL.md`，并使用其 `runtime.conf` 中的命令：
-
-```bash
-python3 <your-skills-root>/anysearch/scripts/anysearch_cli.py search "query" --max_results 5
-python3 <your-skills-root>/anysearch/scripts/anysearch_cli.py batch_search --query "q1" --query "q2"
-python3 <your-skills-root>/anysearch/scripts/anysearch_cli.py extract "https://example.com/page"
-```
-
-对于 finance、academic、travel、health、code、legal、security、business、social_media 等领域，先调用 `get_sub_domains`，再用返回的 `sub_domain` 和必填参数搜索。AnySearch 查询和 URL 会发送到 `https://api.anysearch.com`；不要把密码、个人隐私、未公开商业秘密等敏感内容放进查询。
-
-## 金融数据例外
-
-当用户要的是股票行情、K 线、财报、资金流、股东结构、分红、ETF、研报、指数或 A/H/美股结构化数据时，优先使用 `stock-data` skill。`web-harvest` 在这些任务中承担补充角色：
-
-- 找公司公告、新闻、官网页面、交易所页面、监管文件入口。
-- 抓取 `stock-data` 覆盖不到的网页表格或 PDF/HTML 来源。
-- 需要登录态、动态页面、反爬或批量页面采集时，用 `web-access`/Scrapling 执行。
-- 对金融结论做来源核验时，用 AnySearch 找一手来源，再用网页读取或 Scrapling 提取。
-
-## 使用 web-access
-
-当任务需要用户真实浏览器时，加载并遵循 `<your-skills-root>/web-access/SKILL.md`。如果该路径不可用，先查找 `web-access` skill。
-
-运行前置检查：
-
-```bash
-node <your-skills-root>/web-access/scripts/check-deps.mjs
-```
-
-如果提示未连接远程调试，让用户在 Chrome 打开 `chrome://inspect/#remote-debugging`，或在 Edge 打开 `edge://inspect/#remote-debugging`，勾选 `Allow remote debugging for this browser instance`。
-
-## 使用 Agent Reach
-
-Agent Reach 是平台能力安装器和诊断层，不替代 `web-harvest` 的总路由，也不替代 AnySearch、stock-data、web-access 或 Scrapling。调用平台工具前：
-
-```bash
-agent-reach doctor --json
-```
-
-按返回的 `active_backend` 选择命令。当前基础渠道包括 Exa、Jina、YouTube、B站搜索、RSS、V2EX和GitHub CLI；涉及Cookie或登录态的平台不得自动导入浏览器凭证，必须由用户明确授权。
-
-默认分工：
-
-- AnySearch：中文/通用实时发现、批量搜索、垂直搜索和URL提取。
-- Exa：英文技术、代码上下文和语义相似内容的补充召回。
-- Agent Reach平台后端：视频、社区、RSS、GitHub等平台原生结构。
-- web-access：真实浏览器交互与用户已登录页面。
-- Scrapling：规模化、可恢复的网页采集。
-
-## 使用 Scrapling
-
-先检查环境：
-
-```bash
-python3 skills/web-harvest/scripts/check_stack.py
-```
-
-如未安装 Scrapling，在用户允许联网安装后执行：
-
-```bash
-python3 -m pip install --user "scrapling[all]"
-scrapling install
-```
-
-单页验证示例：
-
-```python
-from scrapling.fetchers import Fetcher
-
-page = Fetcher.get("https://example.com", impersonate="chrome")
-print(page.css("title::text").get())
-```
-
-批量任务不要直接上大规模。先抓样本，再写 Spider，加并发、延迟、checkpoint 和导出。
-
-## 组合策略
-
-- 用 `web-access` 发现真实页面行为、登录态 URL、接口参数、站点内自然链接。
-- 把已验证的公开 URL 模式、选择器、分页规则迁移到 Scrapling Spider 批量执行。
-- 对必须使用登录态的资源，不要把 cookie/token 硬编码到脚本；优先在浏览器中完成读取或让用户提供授权方式。
-- 对反机器人页面，不要无脑重试；记录状态码、页面提示、挑战类型、IP/账号风险，再决定是否继续。
+AnySearch CLI 命令、金融数据例外、web-access 前置检查、Agent Reach 分工、Scrapling 安装与样例、组合策略：见 `references/channels.md`。只在实际要用某个通道时读对应小节。
 
 ## 输出规范
 
@@ -258,17 +175,6 @@ print(page.css("title::text").get())
 - `references/anysearch.md`: AnySearch 搜索发现、垂直搜索、批量搜索和正文提取。
 - `references/investment-search.md`: 投研搜索、小作文/传闻核验、订单/客户线索、产业链受益映射和证据矩阵。
 - `references/scrapling-patterns.md`: Scrapling Fetcher、DynamicFetcher、StealthyFetcher、Spider 模板。
-- `<your-skills-root>/agent-reach/SKILL.md`: 平台能力路由、健康检查及各平台命令参考。
+- `skills/agent-reach/SKILL.md`: 平台能力路由、健康检查及各平台命令参考。
 - `scripts/firecrawl_client.py`: Firecrawl 云 API 薄封装（仅 scrape schema 提取 + map），需 `FIRECRAWL_API_KEY`。
-
-## 一条重要的调试经验：不要相信"status: ok"
-
-这条经验来自一次真实的全链路体检，值得沉淀成一般方法论：**诊断脚本的"已安装"检查，不等于"当前真的能用"**。
-
-实测中发现过几类典型问题，模式都类似：
-
-- 某个搜索通道的健康检查只确认了"账号已注册/配置文件存在"，从未真正验证过一次搜索请求确实返回了结果——直到真的执行一次端到端调用，才发现它其实从来没跑通过。
-- 一个平台的登录态健康检查，测的是"公开接口是否可访问"，而公开接口不需要登录也能通过；这不能证明真正需要登录态的接口（比如查看需要登录才能看到的内容）也是通的——两者必须分开验证。
-- 一个第三方浏览器自动化组件"已安装 Python 包"不等于它依赖的浏览器内核也已经下载好，直到实际渲染一个 JS 页面才会暴露出来。
-
-**这次体检的方法论，建议作为通用习惯保留**：不轻信任何一处"status: ok"，逐条拿真实请求跑一遍，且要挑真正依赖该能力的调用去测（公开接口和需登录接口必须分开验证，健康检查脚本自带的探测项，很可能只测了最弱的那条路径，不能代表全部）。诊断脚本的静态检查只能证明"文件/配置存在"，不能证明"链路真的通"。
+- `references/channels.md`: 各通道用法（原 SKILL.md 中段）与"不要相信 status: ok"调试经验。

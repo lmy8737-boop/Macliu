@@ -309,7 +309,10 @@ def compute_dk_signal(
         base = g["close"].iloc[0]
         return (g["close"] / base - 1) * 100
 
-    df["trend_pct"] = df.groupby("state_group", group_keys=False).apply(_cum_pct).values
+    # 2026-11-21 修复：pandas 3 下 groupby.apply 在单组时返回 1 行导致长度不匹配；
+    # 改用 transform（结果与原索引对齐，pandas 2/3 行为一致）。
+    _base = df.groupby("state_group")["close"].transform("first")
+    df["trend_pct"] = (df["close"] / _base - 1) * 100
 
     return df
 

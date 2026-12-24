@@ -1,5 +1,42 @@
 # Changelog
 
+## 审计修订 — 2026-11-20 至 2026-11-23（基于 v2.6.0）
+
+改前版本见 v2.6.0 标签。
+
+**2026-11-23**
+
+- `zhiku-research` 2.3.0 → 2.3.1：「写完同步」新增总索引登记，每个新增文件、每次实质更新都在 `00_首页/新增与更新总索引.md` 表格最上方登记一行；写后检查改为「分支索引与总索引已登记」。与 `references/知识库写入规范.md` 第七节对齐。
+- `references/知识库写入规范.md`：写后自查写明总索引的路径和登记格式。
+
+**2026-11-20（审计与修订）**
+
+- **触发规则**：`CLAUDE.md` 和根 `SKILL.md` 第 5 步写明「写入 03/04/05 前必须先加载 `zhiku-research`」。
+- **`zhiku-research`**：
+  - SKILL.md 从 14.8 KB 精简到约 8 KB。证据字段改为引用 `research-data-verify`，删掉重复的规则和出处说明。
+  - 新增自检项：至少两种估值方法（其中一种必须是现价反推隐含增长）、财报质量、指引兑现表、新股模板。
+  - 口径红线新增：一致预期要逐条核对币种。
+  - 路径统一为 `03_公司研究/<赛道>/`；索引名改成库里实际在用的。
+- **`playbook.md`**：新增估值工具箱、财报质量、指引兑现表、一手来源取数实操、事件日历 5 节；修了 3 个案例链接名。
+- **新增 `templates/新股研究模板.md`**。
+- **`stock-data` 5.9.0 → 5.9.1**：
+  - 台股、日股、韩股、欧股等按显式 Yahoo 后缀查询。
+  - 港股 `holders` 先转成 `0700.HK` 格式再查。
+  - SKILL.md 从 32 KB 压到 11.9 KB，后半部分移到 `references/cli-notes.md`。
+- **`web-harvest`**：
+  - `doctor.py` 不再写死 `~/.agents/skills`。
+  - SKILL.md 从 21.4 KB 压到 16.2 KB，通道用法移到 `references/channels.md`。
+  - 清掉 `<your-skills-root>` 占位符；新增本机通道状态表。
+- **联网入口**：`.claude/skills/` 取消 `agent-reach`、`web-access`、`anysearch` 的软链接，只由 `web-harvest` 自动触发。
+- **`anysearch`**：补 `runtime.conf`（本机路径，不随包分发）。
+- **`investment-team-skill`**：
+  - `dk_signal.py` 修复 pandas 3 下的崩溃。
+  - 删掉不存在的 `--no-auto-setup` 参数和失效引用。
+  - Mattermost 群聊协议、考核排行、旧交易 SOP、`scripts/router`、MySQL 建表文件移入 `_legacy/`，默认不加载。
+- **`quant-check`**：改正文档里的环境路径；信号列名改为 `score`。
+- **`research-data-verify`**：改正失效的总规则引用；新增一致预期币种提醒。
+- **BRM**：配置为用户级 MCP `brm-mcp`。密钥不在本目录。
+
 ## v2.6.0 — 2026-11-05
 
 **`stock-data` 5.8.2 → 5.9.0**

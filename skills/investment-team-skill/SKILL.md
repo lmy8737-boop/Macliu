@@ -9,7 +9,7 @@ disable: false
 
 # Investment Team v6.7.5
 
-面向 Obsidian 行业、公司和科技股研究。本文件是 LIGHT 模式的完整执行协议；历史 patch、Mattermost、旧数据源和机器审计只在 `CHANGELOG.md` 与 `backups/` 中回溯，不得作为现行指令。
+面向 Obsidian 行业、公司和科技股研究。本文件是 LIGHT 模式的完整执行协议；历史 patch、Mattermost、旧数据源和机器审计不在本包内（原 `CHANGELOG.md`、`backups/` 未随包分发），不得作为现行指令。
 
 触发：投研团队、七人委员会、公司/行业基本面、卡脖子、订单链、持仓/买卖、穿越者、写进知识库前的角色调度。
 
@@ -122,8 +122,6 @@ Y/R 先写一句话论点，再列关键变量：常规 5–12 个，正式深�
 ```bash
 # 缠论；缺失环境时 scripts/setup/auto_setup_czsc.sh 三级 fallback
 .venv-czsc/bin/python scripts/cli/czsc_check.py SH600063 -m
-# 关闭自启动
-.venv-czsc/bin/python scripts/cli/czsc_check.py SH600063 --no-auto-setup
 # DK 民间近似（非东财官方）；以东财客户端为准
 .venv-czsc/bin/python scripts/cli/dk_check.py SH601208
 ```
@@ -140,7 +138,7 @@ Y/R 先写一句话论点，再列关键变量：常规 5–12 个，正式深�
 - 协作形态：同模型多视角 / 独立角色取证与产物
 - 已调用角色：…
 - 实际产物：文件列表，或“本轮未生成独立角色文件”
-- 数据能力状态：stock-data / westock-data / BRM / web-harvest
+- 数据能力状态：stock-data / BRM（brm-mcp）/ web-harvest
 - 未完成步骤与替代方案：不得静默跳过
 ```
 
@@ -162,7 +160,6 @@ Y/R 先写一句话论点，再列关键变量：常规 5–12 个，正式深�
 | 完整对辩协议 | 仅 `FULL_7_AGENT` 冲突时读 `references/team_debate_protocol.md`；LIGHT 用上文轻量对辩，不读本文件 |
 | FULL 质量审核 | 实际参与角色需要深度审核时读 `references/anti_laziness_protocol.md` |
 | 数据源细节 | 对应数据通道需要故障处理时读 `references/data_sources.md` |
-| 旧日常交易 SOP | 仅用户明确要求该交易自动化流程时读 `references/team_sop.md`；不得用于普通研究或知识库 PATCH |
-| 历史版本与已废弃组件 | `_deprecated/`（CHANGELOG、mattermost-bot、旧部署文档；均不作为现行指令） |
+| 旧日常交易 SOP、bot 群聊协议、偷懒排行 | 已移入 `_legacy/`（见其 README），默认不加载；仅用户明确要求恢复旧交易自动化流程时查阅 |
 
 交易能力（czsc/DK，`.venv-czsc`）保留完整，服务 4 号交易角色与后续量化交易模型开发，不清理。

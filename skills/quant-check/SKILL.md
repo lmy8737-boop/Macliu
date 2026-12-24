@@ -21,7 +21,7 @@ version: "1.0"
 固定装在独立虚拟环境，不碰系统 Python：
 
 ```bash
-source ~/.venvs/quant-check/bin/activate
+source ~/work/venvs/quant-check/bin/activate   # 本机实际路径；仓库根目录 .venv-quant-check 是指向它的链接
 ```
 
 已装：`alphalens-reloaded 0.4.6`（截面多资产分层用，本 skill 脚本目前不依赖它）、`vectorbt 1.0.0`（固定 `plotly==5.24.1` 以兼容，勿升级 plotly，会破坏 vectorbt 内部模板注册）。
@@ -47,6 +47,7 @@ python3 scripts/ic_check.py --factor factor.csv --price price.csv --periods 21 6
 
 ```bash
 python3 scripts/rule_backtest.py --price price.csv --signal signal.csv --asset TEST.SH
+# signal.csv 列名必须是 date,asset,score（不是 signal）
 ```
 
 - 固定规则：分数上穿 `entry_threshold` 买入，下穿 `exit_threshold` 卖出（阈值默认取序列 60/40 分位，可用 `--entry-threshold`/`--exit-threshold` 指定）
